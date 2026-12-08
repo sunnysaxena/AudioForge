@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.AudioForge" parent="android:Theme.Material.NoActionBar" />
+</resources>

@@ -1,0 +1,23 @@
+# AudioForge (Android)
+
+Standalone Android application built with Kotlin, Jetpack Compose (Material 3), `yt-dlp`, and `FFmpeg` to extract audio directly on your Android device.
+
+## Features
+- **Local Extraction:** Runs `yt-dlp` and `FFmpeg` on-deviceâ€”no PC, Termux, or external server required.
+- **Formats & Bitrates:** Supports MP3 (128, 192, 320 kbps), M4A, and WAV.
+- **Scoped Storage:** Saves files directly to `Downloads/Audio` via Android `MediaStore`.
+- **Built-in Library:** Play, pause, share, or delete extracted audio files inside the app.
+
+## Building APKs Without Android Studio (GitHub Actions)
+1. Create a new GitHub repository and push all project files to `main` (or `master`).
+2. Open the **Actions** tab in your GitHub repository.
+3. Select **Build AudioForge APKs** and wait for the build to complete (or trigger manually via **Run workflow**).
+4. Download the split APK artifacts from the workflow summary:
+   - `AudioForge-arm64-v8a` (physical Android phones/tablets)
+   - `AudioForge-x86_64` (Android emulators / x86 devices)
+5. *(Optional)* Push a tag such as `git tag v1.0.0 && git push origin v1.0.0` to automatically attach the APKs to a GitHub Release.
+
+## Installation on Android
+1. Extract the downloaded ZIP artifact to get the `.apk` file.
+2. Open the `.apk` on your Android device and allow **Install unknown apps** if prompted.
+3. Launch **AudioForge**, paste a YouTube URL you are authorized to download, pick a format, and tap **Extract Audio**.
