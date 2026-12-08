@@ -55,11 +55,16 @@ jobs:
           path: release-apks/*x86_64*.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release on Tag Push
+      - name: Publish GitHub Release with gh CLI
         if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
-        uses: softprops/action-gh-release@v3
-        with:
-          generate_release_notes: true
-          overwrite_files: true
-          files: |
-            release-apks/*.apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-apks/*.apk --clobber
+          else
+            gh release create "$TAG_NAME" release-apks/*.apk \
+              --title "AudioForge $TAG_NAME" \
+              --generate-notes
+          fi
