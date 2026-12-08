@@ -21,3 +21,7 @@ Standalone Android application built with Kotlin, Jetpack Compose (Material 3), 
 1. Extract the downloaded ZIP artifact to get the `.apk` file.
 2. Open the `.apk` on your Android device and allow **Install unknown apps** if prompted.
 3. Launch **AudioForge**, paste a YouTube URL you are authorized to download, pick a format, and tap **Extract Audio**.
+
+## Version & Changelog
+- **v1.0.1** (`versionCode 2`): Added adaptive and legacy launcher icons (`AudioForge` dark navy + emerald waveform), runtime `yt-dlp` updates, and a manual **Update yt-dlp Engine** control in **Settings**.
+- **v1.0.0** (`versionCode 1`): Initial standalone Android release with Jetpack Compose (Material 3), MP3/M4A/WAV extraction, `MediaStore` storage under `Downloads/Audio`, built-in library playback, and split `arm64-v8a` / `x86_64` GitHub Actions builds.
