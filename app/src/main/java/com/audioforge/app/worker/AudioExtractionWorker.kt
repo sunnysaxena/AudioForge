@@ -1,204 +1,239 @@
 package com.audioforge.app.worker
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.audioforge.app.AudioForgeApp
+import com.audioforge.app.R
 import com.audioforge.app.data.AudioFormat
-import com.audioforge.app.data.AudioRepository
+import com.audioforge.app.data.AudioQuality
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
+import java.io.FileInputStream
 
 class AudioExtractionWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
 
-    private val repository = AudioRepository(appContext)
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val url = inputData.getString(KEY_URL)?.trim().orEmpty()
+        val formatId = inputData.getString(KEY_FORMAT) ?: AudioFormat.MP3.id
+        val qualityId = inputData.getString(KEY_QUALITY) ?: AudioQuality.Q192.id
 
-    override suspend fun doWork(): Result {
-        val url = inputData.getString(KEY_URL) ?: return Result.failure(
-            workDataOf(KEY_ERROR to "Missing video URL.")
-        )
-        val formatName = inputData.getString(KEY_FORMAT) ?: AudioFormat.MP3.name
-        val format = runCatching { AudioFormat.valueOf(formatName) }.getOrDefault(AudioFormat.MP3)
-        val qualityKbps = inputData.getInt(KEY_QUALITY, 192)
-
-        if (!repository.hasEnoughStorage()) {
-            return Result.failure(workDataOf(KEY_ERROR to "Insufficient storage space on device."))
+        if (url.isBlank()) {
+            return@withContext Result.failure(
+                workDataOf(KEY_ERROR to "Please enter a valid video URL.")
+            )
         }
 
-        val workDir = File(applicationContext.cacheDir, "extract_${UUID.randomUUID()}").apply { mkdirs() }
-        val processId = id.toString()
+        val format = AudioFormat.entries.firstOrNull { it.id == formatId } ?: AudioFormat.MP3
+        val quality = AudioQuality.entries.firstOrNull { it.id == qualityId } ?: AudioQuality.Q192
+
+        setForeground(createForegroundInfo("Preparing extraction...", 0))
+
+        val stagingDir = File(applicationContext.cacheDir, "audioforge_staging_${System.currentTimeMillis()}")
+        stagingDir.mkdirs()
 
         try {
-            setForeground(createForegroundInfo("Preparing yt-dlp engine..."))
-            setProgress(workDataOf(KEY_STATUS to "Updating yt-dlp engine...", KEY_PROGRESS to 0.03f))
+            YoutubeDL.getInstance().init(applicationContext)
+            FFmpeg.getInstance().init(applicationContext)
 
-            // Update yt-dlp at runtime if needed so outdated bundled binaries don't fail
-            runCatching {
-                YoutubeDL.getInstance()
-                    .updateYoutubeDL(applicationContext, YoutubeDL.UpdateChannel.STABLE)
-            }
-
-            if (isStopped) {
-                return Result.failure(workDataOf(KEY_ERROR to "Extraction cancelled."))
-            }
-
-            setForeground(createForegroundInfo("Fetching video metadata..."))
-            setProgress(workDataOf(KEY_STATUS to "Fetching video info...", KEY_PROGRESS to 0.08f))
-
-            val infoRequest = YoutubeDLRequest(url).apply {
-                addOption("--no-playlist")
-                addOption("--no-warnings")
-            }
-            val videoInfo = YoutubeDL.getInstance().getInfo(infoRequest)
-            val videoTitle = videoInfo.title ?: "Extracted Audio"
-            val thumbnailUrl = videoInfo.thumbnail
-
-            if (isStopped) {
-                YoutubeDL.getInstance().destroyProcessById(processId)
-                return Result.failure(workDataOf(KEY_ERROR to "Extraction cancelled."))
-            }
-
-            setForeground(createForegroundInfo("Extracting: $videoTitle"))
-            setProgress(
+            setProgressAsync(
                 workDataOf(
-                    KEY_TITLE to videoTitle,
-                    KEY_THUMBNAIL to (thumbnailUrl ?: ""),
-                    KEY_STATUS to "Downloading & converting to ${format.label}...",
-                    KEY_PROGRESS to 0.15f
+                    KEY_PROGRESS to 0.10f,
+                    KEY_STATUS to "Fetching metadata..."
                 )
             )
 
-            val outputTemplate = File(workDir, "%(title)s.%(ext)s").absolutePath
-            val downloadRequest = YoutubeDLRequest(url).apply {
-                addOption("--no-playlist")
-                addOption("--no-warnings")
+            var title = "Extracted Audio"
+            var thumbnail: String? = null
+            try {
+                val info = YoutubeDL.getInstance().getInfo(url)
+                if (!info.title.isNullOrBlank()) title = info.title!!
+                thumbnail = info.thumbnail
+            } catch (_: Exception) {
+                // Continue even if metadata fetch fails
+            }
+
+            setProgressAsync(
+                workDataOf(
+                    KEY_PROGRESS to 0.20f,
+                    KEY_TITLE to title,
+                    KEY_THUMBNAIL to thumbnail,
+                    KEY_STATUS to "Downloading & converting (${format.label})..."
+                )
+            )
+
+            val outputTemplate = File(stagingDir, "%(title)s.%(ext)s").absolutePath
+            val request = YoutubeDLRequest(url).apply {
                 addOption("-x")
                 addOption("--audio-format", format.ext)
                 if (format == AudioFormat.MP3) {
-                    addOption("--audio-quality", "${qualityKbps}K")
+                    addOption("--audio-quality", "${quality.bitrateKbps}K")
                 }
+                addOption("--no-playlist")
+                addOption("--no-mtime")
                 addOption("-o", outputTemplate)
             }
 
-            YoutubeDL.getInstance().execute(downloadRequest, processId) { progress, _, line ->
+            YoutubeDL.getInstance().execute(request, id.toString()) { progress, _, line ->
                 if (isStopped) {
-                    YoutubeDL.getInstance().destroyProcessById(processId)
-                } else if (!line.contains("WARNING:", ignoreCase = true)) {
-                    val normalized = if (progress >= 0f) {
-                        (0.15f + (progress / 100f) * 0.75f).coerceIn(0.15f, 0.90f)
-                    } else {
-                        0.5f
-                    }
-                    val sizeMatch = Regex("of\\s+~?([0-9.]+[KMG]iB)")
-                        .find(line)?.groupValues?.getOrNull(1) ?: ""
-                    setProgressAsync(
-                        workDataOf(
-                            KEY_TITLE to videoTitle,
-                            KEY_THUMBNAIL to (thumbnailUrl ?: ""),
-                            KEY_STATUS to "Extracting audio (${if (progress >= 0f) "${progress.toInt()}%" else "processing"})...",
-                            KEY_PROGRESS to normalized,
-                            KEY_SIZE to sizeMatch
-                        )
-                    )
+                    YoutubeDL.getInstance().destroyProcessById(id.toString())
+                    return@execute
                 }
+                val normalized = (0.20f + (progress.coerceIn(0f, 100f) / 100f) * 0.70f)
+                val pct = (normalized * 100).toInt()
+                setProgressAsync(
+                    workDataOf(
+                        KEY_PROGRESS to normalized,
+                        KEY_TITLE to title,
+                        KEY_THUMBNAIL to thumbnail,
+                        KEY_STATUS to (line?.take(70) ?: "Extracting audio... $pct%")
+                    )
+                )
             }
 
             if (isStopped) {
-                return Result.failure(workDataOf(KEY_ERROR to "Extraction cancelled."))
+                YoutubeDL.getInstance().destroyProcessById(id.toString())
+                return@withContext Result.failure(workDataOf(KEY_ERROR to "Extraction cancelled."))
             }
 
-            setProgress(
+            val producedFile = stagingDir.listFiles()
+                ?.maxByOrNull { it.lastModified() }
+                ?: return@withContext Result.failure(
+                    workDataOf(KEY_ERROR to "No audio file was produced.")
+                )
+
+            setProgressAsync(
                 workDataOf(
-                    KEY_TITLE to videoTitle,
-                    KEY_THUMBNAIL to (thumbnailUrl ?: ""),
-                    KEY_STATUS to "Saving to Downloads/Audio...",
-                    KEY_PROGRESS to 0.95f
+                    KEY_PROGRESS to 0.95f,
+                    KEY_TITLE to title,
+                    KEY_THUMBNAIL to thumbnail,
+                    KEY_STATUS to "Saving to Downloads/Audio..."
                 )
             )
 
-            val extractedFile = workDir.listFiles()?.firstOrNull { it.isFile && it.length() > 0 }
-                ?: return Result.failure(workDataOf(KEY_ERROR to "Conversion failed: output file missing."))
+            val savedName = saveToDownloadsAudio(producedFile, format)
+            setForeground(createForegroundInfo("Completed: $savedName", 100))
 
-            val savedUri = repository.saveToDownloadsAudio(extractedFile, videoTitle, format)
-            val finalName = "$videoTitle.${format.ext}"
-
-            return Result.success(
+            Result.success(
                 workDataOf(
-                    KEY_TITLE to videoTitle,
-                    KEY_COMPLETED_NAME to finalName,
-                    KEY_SAVED_URI to savedUri.toString()
+                    KEY_PROGRESS to 1f,
+                    KEY_TITLE to title,
+                    KEY_THUMBNAIL to thumbnail,
+                    KEY_COMPLETED_FILE to savedName,
+                    KEY_STATUS to "Completed"
                 )
             )
         } catch (e: Exception) {
-            return Result.failure(workDataOf(KEY_ERROR to mapExceptionToFriendlyMessage(e)))
+            Result.failure(
+                workDataOf(KEY_ERROR to (e.message ?: "Audio extraction failed."))
+            )
         } finally {
-            workDir.deleteRecursively()
+            stagingDir.deleteRecursively()
         }
     }
 
-    private fun mapExceptionToFriendlyMessage(e: Exception): String {
-        val msg = e.message.orEmpty().lowercase()
-        return when {
-            isStopped || "interrupt" in msg || "destroy" in msg -> "Extraction cancelled."
-            "private video" in msg || "unavailable" in msg -> "This video is private or unavailable."
-            "unable to resolve host" in msg || "network" in msg || "timed out" in msg ->
-                "Network connection failed. Please check your internet connection."
-            "unsupported url" in msg -> "Unsupported video URL."
-            "no space" in msg || "enospc" in msg -> "Insufficient storage space on device."
-            "ffmpeg" in msg || "postprocessing" in msg -> "Audio conversion failed."
-            "older than 90 days" in msg ->
-                "yt-dlp is outdated and could not complete extraction. Try updating yt-dlp in Settings and retry."
-            else -> "Extraction failed: ${e.message ?: "Unknown error"}"
+    private fun saveToDownloadsAudio(sourceFile: File, format: AudioFormat): String {
+        val baseName = sourceFile.nameWithoutExtension
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .trim()
+            .ifBlank { "audio_${System.currentTimeMillis()}" }
+        val finalName = "$baseName.${format.ext}"
+
+        val mimeType = when (format) {
+            AudioFormat.MP3 -> "audio/mpeg"
+            AudioFormat.M4A -> "audio/mp4"
+            AudioFormat.WAV -> "audio/wav"
         }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, finalName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Audio")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = applicationContext.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore insert returned null")
+
+            resolver.openOutputStream(uri)?.use { out ->
+                FileInputStream(sourceFile).use { input ->
+                    input.copyTo(out)
+                }
+            }
+
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } else {
+            val targetDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "Audio"
+            )
+            if (!targetDir.exists()) targetDir.mkdirs()
+            val destFile = File(targetDir, finalName)
+            sourceFile.copyTo(destFile, overwrite = true)
+        }
+
+        return finalName
     }
 
-    private fun createForegroundInfo(contentText: String): ForegroundInfo {
-        val notification = NotificationCompat.Builder(
-            applicationContext,
-            AudioForgeApp.EXTRACTION_CHANNEL_ID
-        )
+    private fun createForegroundInfo(contentText: String, progress: Int): ForegroundInfo {
+        val channelId = "audioforge_extraction"
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Audio Extraction",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            manager.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(applicationContext, channelId)
             .setContentTitle("AudioForge")
             .setContentText(contentText)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setOngoing(true)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setOngoing(progress < 100)
+            .setProgress(100, progress.coerceIn(0, 100), progress <= 0)
             .build()
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
-                NOTIFICATION_ID,
+                1001,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
+            ForegroundInfo(1001, notification)
         }
     }
 
     companion object {
-        const val WORK_NAME = "audioforge_extraction_work"
-        const val NOTIFICATION_ID = 1001
-
         const val KEY_URL = "key_url"
         const val KEY_FORMAT = "key_format"
         const val KEY_QUALITY = "key_quality"
-
+        const val KEY_PROGRESS = "key_progress"
+        const val KEY_STATUS = "key_status"
         const val KEY_TITLE = "key_title"
         const val KEY_THUMBNAIL = "key_thumbnail"
-        const val KEY_STATUS = "key_status"
-        const val KEY_PROGRESS = "key_progress"
-        const val KEY_SIZE = "key_size"
+        const val KEY_COMPLETED_FILE = "key_completed_file"
         const val KEY_ERROR = "key_error"
-        const val KEY_COMPLETED_NAME = "key_completed_name"
-        const val KEY_SAVED_URI = "key_saved_uri"
     }
 }

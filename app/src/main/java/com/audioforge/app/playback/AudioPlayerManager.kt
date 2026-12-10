@@ -48,9 +48,7 @@ class AudioPlayerManager(context: Context) {
 
     fun togglePlayPause(uri: Uri) {
         val exoPlayer = ensurePlayer()
-        val currentActiveUri = _playingUri.value
-
-        if (currentActiveUri == uri) {
+        if (_playingUri.value == uri) {
             if (exoPlayer.isPlaying) {
                 exoPlayer.pause()
                 _isPlaying.value = false

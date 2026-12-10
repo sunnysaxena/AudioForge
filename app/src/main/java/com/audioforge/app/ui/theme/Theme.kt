@@ -1,12 +1,13 @@
 package com.audioforge.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
+private val LightColorScheme = lightColorScheme(
     primary = EmeraldAccent,
-    onPrimary = NavyCharcoalBg,
+    onPrimary = Color.White,
     primaryContainer = EmeraldDarkContainer,
     onPrimaryContainer = TextPrimaryWhite,
     secondary = EmeraldAccent,
@@ -23,7 +24,7 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun AudioForgeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = DarkColorScheme,
+        colorScheme = LightColorScheme,
         typography = AppTypography,
         content = content
     )

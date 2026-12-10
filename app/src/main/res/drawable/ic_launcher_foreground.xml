@@ -6,10 +6,10 @@
     android:viewportHeight="108">
 
     <path
-        android:fillColor="#064E3B"
+        android:fillColor="@color/ic_launcher_fg_container"
         android:pathData="M54,24A30,30 0,1 0,84 54A30,30 0,1 0,54 24Z" />
 
     <path
-        android:fillColor="#10B981"
+        android:fillColor="@color/ic_launcher_fg_primary"
         android:pathData="M34,47h5v14h-5zM43,39h5v30h-5zM52,32h5v44h-5zM61,41h5v26h-5zM70,48h5v12h-5z" />
 </vector>

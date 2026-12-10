@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.audioforge.app.BuildConfig
@@ -55,11 +56,11 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         FilterChip(
                             selected = defaultFormat == format,
                             onClick = { viewModel.setDefaultFormat(format) },
-                            label = { Text(format.label) },
+                            label = { Text(format.label, fontWeight = FontWeight.SemiBold) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = EmeraldAccent,
-                                selectedLabelColor = NavyCharcoalBg,
+                                selectedLabelColor = Color.White,
                                 containerColor = NavyElevatedSurface,
                                 labelColor = TextPrimaryWhite
                             )
@@ -79,11 +80,11 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         FilterChip(
                             selected = defaultQuality == quality,
                             onClick = { viewModel.setDefaultQuality(quality) },
-                            label = { Text(quality.label) },
+                            label = { Text(quality.label, fontWeight = FontWeight.SemiBold) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = EmeraldAccent,
-                                selectedLabelColor = NavyCharcoalBg,
+                                selectedLabelColor = Color.White,
                                 containerColor = NavyElevatedSurface,
                                 labelColor = TextPrimaryWhite
                             )
