@@ -17,6 +17,7 @@ import com.audioforge.app.data.AudioLibraryRepository
 import com.audioforge.app.data.AudioQuality
 import com.audioforge.app.data.ExtractionUiState
 import com.audioforge.app.playback.AudioPlayerManager
+import com.audioforge.app.playback.YoutubeDlManager
 import com.audioforge.app.worker.AudioExtractionWorker
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
@@ -181,7 +182,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelExtraction() {
         activeWorkId?.let { id ->
-            YoutubeDL.getInstance().destroyProcessById(id.toString())
+            runCatching { YoutubeDL.getInstance().destroyProcessById(id.toString()) }
             workManager.cancelWorkById(id)
         }
         _extractionState.value = ExtractionUiState(
@@ -189,20 +190,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             errorMessage = "Extraction cancelled."
         )
     }
+
     fun updateYtDlpEngine() {
         viewModelScope.launch {
             _ytDlpUpdateStatus.value = "Updating yt-dlp engine..."
-            val res = com.audioforge.app.playback.YoutubeDlManager.updateEngine(getApplication())
+            val res = YoutubeDlManager.updateEngine(getApplication())
             _ytDlpUpdateStatus.value = res.fold(
                 onSuccess = { status -> "yt-dlp updated ($status)" },
                 onFailure = { err -> "Update failed: ${err.message ?: "failed to initialize"}" }
-            )
-        }
-    }
-            }
-            _ytDlpUpdateStatus.value = result.fold(
-                onSuccess = { status -> "yt-dlp updated ($status)" },
-                onFailure = { err -> "Update failed: ${err.message ?: "unknown error"}" }
             )
         }
     }
