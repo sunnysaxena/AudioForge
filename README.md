@@ -23,6 +23,7 @@ Standalone Android application built with Kotlin, Jetpack Compose (Material 3), 
 3. Launch **AudioForge**, paste a YouTube URL you are authorized to download, pick a format, and tap **Extract Audio**.
 
 ## Version & Changelog
+- **v1.0.4** (ersionCode 5): Fixed YoutubeDL/FFmpeg initialization across extraction and yt-dlp updates, updated to a deeper full-fill emerald launcher icon, and added scrubber/time controls to the audio player.
 - **v1.0.3** (ersionCode 4): Full light-theme UI (#F8FAFC background, #059669 emerald accent), Media3 ExoPlayer playback, WorkManager extraction, runtime yt-dlp updates, and gh CLI release publishing.
 - **v1.0.2** (ersionCode 3): Added complete Media3 AudioPlayerManager, fixed LibraryScreen playback state binding, and refined light theme surfaces.
 - **v1.0.1** (`versionCode 2`): Added adaptive and legacy launcher icons (`AudioForge` dark navy + emerald waveform), runtime `yt-dlp` updates, and a manual **Update yt-dlp Engine** control in **Settings**.

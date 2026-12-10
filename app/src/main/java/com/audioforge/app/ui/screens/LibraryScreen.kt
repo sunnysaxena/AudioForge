@@ -36,6 +36,8 @@ fun LibraryScreen(viewModel: MainViewModel) {
     val files by viewModel.libraryFiles.collectAsState()
     val playingUri by viewModel.playerManager.playingUri.collectAsState()
     val isPlaying by viewModel.playerManager.isPlaying.collectAsState()
+    val positionMs by viewModel.playerManager.positionMs.collectAsState()
+    val durationMs by viewModel.playerManager.durationMs.collectAsState()
 
     Column(
         modifier = Modifier
@@ -131,11 +133,16 @@ fun LibraryScreen(viewModel: MainViewModel) {
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(files, key = { it.uri.toString() }) { item ->
-                    val isCurrentTrack = playingUri == item.uri && isPlaying
+                    val isSelectedTrack = playingUri == item.uri
+                    val isTrackPlaying = isSelectedTrack && isPlaying
                     AudioTrackCard(
                         item = item,
-                        isPlaying = isCurrentTrack,
+                        isSelected = isSelectedTrack,
+                        isPlaying = isTrackPlaying,
+                        positionMs = if (isSelectedTrack) positionMs else 0L,
+                        durationMs = if (isSelectedTrack) durationMs else 0L,
                         onPlayPause = { viewModel.playerManager.togglePlayPause(item.uri) },
+                        onSeek = { targetMs -> viewModel.playerManager.seekTo(targetMs) },
                         onShare = { viewModel.shareAudioFile(item) },
                         onDelete = { viewModel.deleteAudioFile(item) }
                     )
@@ -148,8 +155,12 @@ fun LibraryScreen(viewModel: MainViewModel) {
 @Composable
 private fun AudioTrackCard(
     item: AudioFileItem,
+    isSelected: Boolean,
     isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
     onPlayPause: () -> Unit,
+    onSeek: (Long) -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -158,86 +169,129 @@ private fun AudioTrackCard(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isPlaying) EmeraldAccent else BorderSubtle
+            color = if (isSelected) EmeraldAccent else BorderSubtle
         )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilledIconButton(
-                onClick = onPlayPause,
-                modifier = Modifier.size(44.dp),
-                shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (isPlaying) EmeraldAccent else EmeraldDarkContainer,
-                    contentColor = if (isPlaying) Color.White else EmeraldAccent
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play"
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimaryWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FilledIconButton(
+                    onClick = onPlayPause,
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isPlaying) EmeraldAccent else EmeraldDarkContainer,
+                        contentColor = if (isPlaying) Color.White else EmeraldAccent
+                    )
                 ) {
-                    Surface(
-                        color = NavyElevatedSurface,
-                        shape = RoundedCornerShape(6.dp)
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play"
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimaryWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Surface(
+                            color = NavyElevatedSurface,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = item.format.uppercase(),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = EmeraldAccent,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Text(
-                            text = item.format.uppercase(),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            text = formatFileSize(item.sizeBytes),
                             style = MaterialTheme.typography.labelMedium,
-                            color = EmeraldAccent,
-                            fontWeight = FontWeight.SemiBold
+                            color = TextSecondaryMuted
+                        )
+                        Text(
+                            text = formatDate(item.dateAddedSec),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondaryMuted
                         )
                     }
+                }
+
+                IconButton(onClick = onShare) {
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = "Share",
+                        tint = TextSecondaryMuted
+                    )
+                }
+
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = "Delete",
+                        tint = ErrorRed
+                    )
+                }
+            }
+
+            if (isSelected) {
+                val safeDuration = durationMs.coerceAtLeast(1L)
+                val fraction = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+                Slider(
+                    value = fraction,
+                    onValueChange = { newFraction ->
+                        onSeek((newFraction * safeDuration).toLong())
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = EmeraldAccent,
+                        activeTrackColor = EmeraldAccent,
+                        inactiveTrackColor = NavyElevatedSurface
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = formatFileSize(item.sizeBytes),
+                        text = formatDuration(positionMs),
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondaryMuted
                     )
                     Text(
-                        text = formatDate(item.dateAddedSec),
+                        text = if (durationMs > 0L) formatDuration(durationMs) else "--:--",
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondaryMuted
                     )
                 }
             }
-
-            IconButton(onClick = onShare) {
-                Icon(
-                    Icons.Rounded.Share,
-                    contentDescription = "Share",
-                    tint = TextSecondaryMuted
-                )
-            }
-
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete",
-                    tint = ErrorRed
-                )
-            }
         }
     }
+}
+
+private fun formatDuration(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val mins = totalSec / 60L
+    val secs = totalSec % 60L
+    return String.format(Locale.US, "%d:%02d", mins, secs)
 }
 
 private fun formatFileSize(bytes: Long): String {

@@ -1,9 +1,7 @@
 package com.audioforge.app
 
 import android.app.Application
-import android.util.Log
-import com.yausername.ffmpeg.FFmpeg
-import com.yausername.youtubedl_android.YoutubeDL
+import com.audioforge.app.playback.YoutubeDlManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,12 +14,7 @@ class AudioForgeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         appScope.launch {
-            try {
-                YoutubeDL.getInstance().init(this@AudioForgeApp)
-                FFmpeg.getInstance().init(this@AudioForgeApp)
-            } catch (e: Exception) {
-                Log.e("AudioForgeApp", "Failed to initialize YoutubeDL/FFmpeg", e)
-            }
+            YoutubeDlManager.ensureInitialized(this@AudioForgeApp)
         }
     }
 }

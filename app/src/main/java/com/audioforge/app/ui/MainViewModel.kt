@@ -189,18 +189,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             errorMessage = "Extraction cancelled."
         )
     }
-
     fun updateYtDlpEngine() {
         viewModelScope.launch {
             _ytDlpUpdateStatus.value = "Updating yt-dlp engine..."
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    YoutubeDL.getInstance().init(getApplication())
-                    YoutubeDL.getInstance().updateYoutubeDL(
-                        getApplication(),
-                        YoutubeDL.UpdateChannel.STABLE
-                    )
-                }
+            val res = com.audioforge.app.playback.YoutubeDlManager.updateEngine(getApplication())
+            _ytDlpUpdateStatus.value = res.fold(
+                onSuccess = { status -> "yt-dlp updated ($status)" },
+                onFailure = { err -> "Update failed: ${err.message ?: "failed to initialize"}" }
+            )
+        }
+    }
             }
             _ytDlpUpdateStatus.value = result.fold(
                 onSuccess = { status -> "yt-dlp updated ($status)" },

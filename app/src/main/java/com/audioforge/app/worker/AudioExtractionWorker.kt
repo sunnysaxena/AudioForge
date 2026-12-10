@@ -16,7 +16,7 @@ import androidx.work.workDataOf
 import com.audioforge.app.R
 import com.audioforge.app.data.AudioFormat
 import com.audioforge.app.data.AudioQuality
-import com.yausername.ffmpeg.FFmpeg
+import com.audioforge.app.playback.YoutubeDlManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
@@ -43,15 +43,18 @@ class AudioExtractionWorker(
         val format = AudioFormat.entries.firstOrNull { it.id == formatId } ?: AudioFormat.MP3
         val quality = AudioQuality.entries.firstOrNull { it.id == qualityId } ?: AudioQuality.Q192
 
-        setForeground(createForegroundInfo("Preparing extraction...", 0))
+        setForeground(createForegroundInfo("Initializing extraction engine...", 0))
+
+        YoutubeDlManager.ensureInitialized(applicationContext).getOrElse { initErr ->
+            return@withContext Result.failure(
+                workDataOf(KEY_ERROR to (initErr.message ?: "failed to initialize"))
+            )
+        }
 
         val stagingDir = File(applicationContext.cacheDir, "audioforge_staging_${System.currentTimeMillis()}")
         stagingDir.mkdirs()
 
         try {
-            YoutubeDL.getInstance().init(applicationContext)
-            FFmpeg.getInstance().init(applicationContext)
-
             setProgressAsync(
                 workDataOf(
                     KEY_PROGRESS to 0.10f,
