@@ -1,6 +1,5 @@
 package com.audioforge.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -8,11 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
@@ -33,7 +34,7 @@ import com.audioforge.app.ui.theme.*
 
 @Composable
 fun ExtractScreen(viewModel: MainViewModel) {
-    val url by viewModel.urlInput.collectAsState()
+    val urlInput by viewModel.urlInput.collectAsState()
     val selectedFormat by viewModel.selectedFormat.collectAsState()
     val selectedQuality by viewModel.selectedQuality.collectAsState()
     val state by viewModel.extractionState.collectAsState()
@@ -48,20 +49,19 @@ fun ExtractScreen(viewModel: MainViewModel) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(EmeraldDarkContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Audiotrack,
+                    imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = null,
-                    tint = EmeraldAccent,
-                    modifier = Modifier.size(26.dp)
+                    tint = EmeraldAccent
                 )
             }
             Column {
@@ -71,7 +71,7 @@ fun ExtractScreen(viewModel: MainViewModel) {
                     color = TextPrimaryWhite
                 )
                 Text(
-                    text = "Standalone YouTube Audio Tool",
+                    text = "Local Android Audio Extractor",
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondaryMuted
                 )
@@ -94,16 +94,19 @@ fun ExtractScreen(viewModel: MainViewModel) {
                 )
 
                 OutlinedTextField(
-                    value = url,
+                    value = urlInput,
                     onValueChange = { viewModel.updateUrl(it) },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = {
-                        Text("https://youtube.com/watch?v=...", color = TextSecondaryMuted)
-                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    placeholder = {
+                        Text(
+                            "https://youtube.com/watch?v=...",
+                            color = TextSecondaryMuted
+                        )
+                    },
                     trailingIcon = {
-                        if (url.isNotEmpty()) {
+                        if (urlInput.isNotEmpty()) {
                             IconButton(onClick = { viewModel.clearUrl() }) {
                                 Icon(
                                     Icons.Rounded.Clear,
@@ -112,37 +115,47 @@ fun ExtractScreen(viewModel: MainViewModel) {
                                 )
                             }
                         }
-                    }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimaryWhite,
+                        unfocusedTextColor = TextPrimaryWhite,
+                        focusedContainerColor = NavyCardSurface,
+                        unfocusedContainerColor = NavyElevatedSurface,
+                        focusedBorderColor = EmeraldAccent,
+                        unfocusedBorderColor = BorderSubtle,
+                        cursorColor = EmeraldAccent
+                    )
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
                             clipboardManager.getText()?.text?.let { viewModel.updateUrl(it) }
                         },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, BorderSubtle)
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = TextPrimaryWhite
+                        )
                     ) {
                         Icon(
                             Icons.Rounded.ContentPaste,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp),
+                            tint = EmeraldAccent
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Paste URL", color = TextPrimaryWhite)
+                        Text("Paste URL")
                     }
 
-                    if (url.isNotEmpty()) {
-                        OutlinedButton(
+                    if (urlInput.isNotEmpty()) {
+                        TextButton(
                             onClick = { viewModel.clearUrl() },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, BorderSubtle)
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = TextSecondaryMuted
+                            )
                         ) {
-                            Text("Clear", color = TextSecondaryMuted)
+                            Text("Clear")
                         }
                     }
                 }
@@ -158,72 +171,62 @@ fun ExtractScreen(viewModel: MainViewModel) {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Audio Format", style = MaterialTheme.typography.titleMedium, color = TextPrimaryWhite)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Text(
+                    text = "Output Format",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimaryWhite
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AudioFormat.entries.forEach { format ->
                         FilterChip(
                             selected = selectedFormat == format,
                             onClick = { viewModel.selectFormat(format) },
-                            label = {
-                                Text(
-                                    format.label,
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            },
+                            label = { Text(format.label, fontWeight = FontWeight.SemiBold) },
                             modifier = Modifier.weight(1f),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = EmeraldAccent,
-                                selectedLabelColor = NavyCharcoalBg,
+                                selectedLabelColor = Color.White,
                                 containerColor = NavyElevatedSurface,
                                 labelColor = TextPrimaryWhite
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selectedFormat == format,
+                                borderColor = BorderSubtle,
+                                selectedBorderColor = EmeraldAccent
                             )
                         )
                     }
                 }
 
-                Text(
-                    text = selectedFormat.description,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondaryMuted
-                )
-
-                AnimatedVisibility(visible = selectedFormat == AudioFormat.MP3) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HorizontalDivider(color = BorderSubtle)
-                        Text(
-                            "MP3 Bitrate",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimaryWhite
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AudioQuality.entries.forEach { quality ->
-                                FilterChip(
+                if (selectedFormat == AudioFormat.MP3) {
+                    HorizontalDivider(color = BorderSubtle)
+                    Text(
+                        text = "MP3 Bitrate",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimaryWhite
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AudioQuality.entries.forEach { quality ->
+                            FilterChip(
+                                selected = selectedQuality == quality,
+                                onClick = { viewModel.selectQuality(quality) },
+                                label = { Text(quality.label, fontWeight = FontWeight.SemiBold) },
+                                modifier = Modifier.weight(1f),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = EmeraldAccent,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = NavyElevatedSurface,
+                                    labelColor = TextPrimaryWhite
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
                                     selected = selectedQuality == quality,
-                                    onClick = { viewModel.selectQuality(quality) },
-                                    label = { Text(quality.label) },
-                                    modifier = Modifier.weight(1f),
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = EmeraldAccent,
-                                        selectedLabelColor = NavyCharcoalBg,
-                                        containerColor = NavyElevatedSurface,
-                                        labelColor = TextPrimaryWhite
-                                    )
+                                    borderColor = BorderSubtle,
+                                    selectedBorderColor = EmeraldAccent
                                 )
-                            }
+                            )
                         }
-                        Text(
-                            text = "Note: Selecting a higher bitrate applies during encoding and does not enhance original source audio quality.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondaryMuted
-                        )
                     }
                 }
             }
@@ -238,17 +241,21 @@ fun ExtractScreen(viewModel: MainViewModel) {
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = EmeraldAccent,
-                contentColor = NavyCharcoalBg
+                contentColor = Color.White,
+                disabledContainerColor = BorderSubtle,
+                disabledContentColor = TextSecondaryMuted
             )
         ) {
+            Icon(Icons.Rounded.Download, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = if (state.isRunning) "Extracting..." else "Extract Audio",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         }
 
-        AnimatedVisibility(visible = state.isRunning) {
+        if (state.isRunning) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = NavyCardSurface),
                 shape = RoundedCornerShape(16.dp),
@@ -262,7 +269,7 @@ fun ExtractScreen(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (!state.thumbnailUrl.isNullOrEmpty()) {
+                        if (!state.thumbnailUrl.isNullOrBlank()) {
                             AsyncImage(
                                 model = state.thumbnailUrl,
                                 contentDescription = null,
@@ -270,28 +277,27 @@ fun ExtractScreen(viewModel: MainViewModel) {
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(RoundedCornerShape(10.dp))
+                                    .background(NavyElevatedSurface)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = state.videoTitle.ifEmpty { "Connecting..." },
+                                text = state.videoTitle.ifBlank { "Fetching video details..." },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimaryWhite,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = listOf(state.statusText, state.fileSizeText)
-                                    .filter { it.isNotEmpty() }
-                                    .joinToString(" â€¢ "),
+                                text = state.statusText,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = TextSecondaryMuted
+                                color = EmeraldAccent
                             )
                         }
                     }
 
                     LinearProgressIndicator(
-                        progress = { state.progress },
+                        progress = { state.progress.coerceIn(0f, 1f) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -304,19 +310,23 @@ fun ExtractScreen(viewModel: MainViewModel) {
                         onClick = { viewModel.cancelExtraction() },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, ErrorRed)
+                        border = BorderStroke(1.dp, ErrorRed),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = ErrorRed.copy(alpha = 0.08f),
+                            contentColor = ErrorRed
+                        )
                     ) {
-                        Text("Cancel Extraction", color = ErrorRed)
+                        Text("Cancel Extraction", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        state.errorMessage?.let { errorMsg ->
+        state.errorMessage?.let { err ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = ErrorRed.copy(alpha = 0.15f)),
+                colors = CardDefaults.cardColors(containerColor = ErrorRed.copy(alpha = 0.08f)),
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, ErrorRed)
+                border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -324,16 +334,20 @@ fun ExtractScreen(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = ErrorRed)
-                    Text(errorMsg, color = TextPrimaryWhite, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ErrorRed
+                    )
                 }
             }
         }
 
         state.completedFileName?.let { fileName ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = EmeraldDarkContainer.copy(alpha = 0.6f)),
+                colors = CardDefaults.cardColors(containerColor = EmeraldDarkContainer),
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, EmeraldAccent)
+                border = BorderStroke(1.dp, EmeraldAccent.copy(alpha = 0.4f))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -342,8 +356,18 @@ fun ExtractScreen(viewModel: MainViewModel) {
                 ) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldAccent)
                     Column {
-                        Text("Saved to Downloads/Audio", color = EmeraldAccent, fontWeight = FontWeight.Bold)
-                        Text(fileName, color = TextPrimaryWhite, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Saved to Downloads/Audio",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimaryWhite
+                        )
+                        Text(
+                            text = fileName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondaryMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

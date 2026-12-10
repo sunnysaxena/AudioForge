@@ -4,83 +4,122 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.audioforge.app.data.AudioFileItem
 import com.audioforge.app.ui.MainViewModel
 import com.audioforge.app.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @Composable
 fun LibraryScreen(viewModel: MainViewModel) {
     val files by viewModel.libraryFiles.collectAsState()
-    val playingUri by viewModel.playerManager.playingUri.collectAsState()
+    val playingUri by viewModel.playerManager.currentUri.collectAsState()
     val isPlaying by viewModel.playerManager.isPlaying.collectAsState()
-    var itemToDelete by remember { mutableStateOf<AudioFileItem?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
                 Text(
-                    "Audio Library",
+                    text = "Audio Library",
                     style = MaterialTheme.typography.headlineMedium,
                     color = TextPrimaryWhite
                 )
                 Text(
-                    "Downloads/Audio",
+                    text = "${files.size} saved track${if (files.size == 1) "" else "s"}",
                     style = MaterialTheme.typography.labelMedium,
                     color = TextSecondaryMuted
                 )
             }
-            FilledTonalIconButton(
-                onClick = { viewModel.openAudioFolder() },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = NavyElevatedSurface
-                )
-            ) {
-                Icon(Icons.Rounded.FolderOpen, contentDescription = "Open Folder", tint = EmeraldAccent)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(
+                    onClick = { viewModel.refreshLibrary() },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = NavyCardSurface,
+                        contentColor = TextPrimaryWhite
+                    )
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh Library")
+                }
+
+                OutlinedButton(
+                    onClick = { viewModel.openAudioFolder() },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = NavyCardSurface,
+                        contentColor = TextPrimaryWhite
+                    )
+                ) {
+                    Icon(
+                        Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        tint = EmeraldAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Folder")
+                }
             }
         }
 
         if (files.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = NavyCardSurface),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, BorderSubtle)
             ) {
                 Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.LibraryMusic,
+                        Icons.Rounded.AudioFile,
                         contentDescription = null,
-                        tint = TextSecondaryMuted,
-                        modifier = Modifier.size(56.dp)
+                        tint = EmeraldAccent,
+                        modifier = Modifier.size(40.dp)
                     )
                     Text(
-                        "No extracted audio yet",
+                        text = "No extracted audio yet",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimaryWhite
                     )
                     Text(
-                        "Extracted files will appear here automatically.",
+                        text = "Extracted files saved to Downloads/Audio will appear here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondaryMuted
                     )
@@ -91,50 +130,23 @@ fun LibraryScreen(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(files, key = { it.id }) { item ->
-                    val isThisPlaying = playingUri == item.uri && isPlaying
-                    AudioItemCard(
+                items(files, key = { it.uri.toString() }) { item ->
+                    val isCurrentTrack = playingUri == item.uri && isPlaying
+                    AudioTrackCard(
                         item = item,
-                        isPlaying = isThisPlaying,
+                        isPlaying = isCurrentTrack,
                         onPlayPause = { viewModel.playerManager.togglePlayPause(item.uri) },
                         onShare = { viewModel.shareAudioFile(item) },
-                        onDelete = { itemToDelete = item }
+                        onDelete = { viewModel.deleteAudioFile(item) }
                     )
                 }
             }
         }
     }
-
-    itemToDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { itemToDelete = null },
-            containerColor = NavyCardSurface,
-            title = { Text("Delete Audio File?", color = TextPrimaryWhite) },
-            text = {
-                Text(
-                    "Remove \"${target.displayName}\" permanently?",
-                    color = TextSecondaryMuted
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteAudioFile(target)
-                    itemToDelete = null
-                }) {
-                    Text("Delete", color = ErrorRed)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { itemToDelete = null }) {
-                    Text("Cancel", color = TextPrimaryWhite)
-                }
-            }
-        )
-    }
 }
 
 @Composable
-private fun AudioItemCard(
+private fun AudioTrackCard(
     item: AudioFileItem,
     isPlaying: Boolean,
     onPlayPause: () -> Unit,
@@ -144,7 +156,10 @@ private fun AudioItemCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = NavyCardSurface),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, if (isPlaying) EmeraldAccent else BorderSubtle)
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isPlaying) EmeraldAccent else BorderSubtle
+        )
     ) {
         Row(
             modifier = Modifier
@@ -155,9 +170,11 @@ private fun AudioItemCard(
         ) {
             FilledIconButton(
                 onClick = onPlayPause,
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = EmeraldAccent,
-                    contentColor = NavyCharcoalBg
+                    containerColor = if (isPlaying) EmeraldAccent else EmeraldDarkContainer,
+                    contentColor = if (isPlaying) Color.White else EmeraldAccent
                 )
             ) {
                 Icon(
@@ -175,33 +192,63 @@ private fun AudioItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${item.format} â€¢ ${formatSize(item.sizeBytes)} â€¢ ${formatDuration(item.durationMs)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondaryMuted,
-                    fontWeight = FontWeight.Medium
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = NavyElevatedSurface,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = item.format.uppercase(),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EmeraldAccent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = formatFileSize(item.sizeBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondaryMuted
+                    )
+                    Text(
+                        text = formatDate(item.dateAddedSec),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondaryMuted
+                    )
+                }
             }
 
             IconButton(onClick = onShare) {
-                Icon(Icons.Rounded.Share, contentDescription = "Share", tint = TextPrimaryWhite)
+                Icon(
+                    Icons.Rounded.Share,
+                    contentDescription = "Share",
+                    tint = TextSecondaryMuted
+                )
             }
+
             IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = ErrorRed)
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete",
+                    tint = ErrorRed
+                )
             }
         }
     }
 }
 
-private fun formatSize(bytes: Long): String {
+private fun formatFileSize(bytes: Long): String {
+    if (bytes <= 0L) return "0 KB"
     val mb = bytes / (1024.0 * 1024.0)
-    return String.format(Locale.US, "%.1f MB", mb)
+    return if (mb >= 1.0) String.format(Locale.US, "%.1f MB", mb)
+    else String.format(Locale.US, "%d KB", bytes / 1024L)
 }
 
-private fun formatDuration(ms: Long): String {
-    if (ms <= 0L) return "--:--"
-    val totalSec = ms / 1000
-    val min = totalSec / 60
-    val sec = totalSec % 60
-    return String.format(Locale.US, "%d:%02d", min, sec)
+private fun formatDate(epochSec: Long): String {
+    if (epochSec <= 0L) return ""
+    val sdf = SimpleDateFormat("MMM d", Locale.US)
+    return sdf.format(Date(epochSec * 1000L))
 }
