@@ -5,7 +5,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -20,9 +25,14 @@ import androidx.navigation.compose.rememberNavController
 import com.audioforge.app.ui.screens.ExtractScreen
 import com.audioforge.app.ui.screens.LibraryScreen
 import com.audioforge.app.ui.screens.SettingsScreen
-import com.audioforge.app.ui.theme.*
+import com.audioforge.app.ui.theme.EmeraldAccent
+import com.audioforge.app.ui.theme.EmeraldDarkContainer
+import com.audioforge.app.ui.theme.NavyCardSurface
+import com.audioforge.app.ui.theme.NavyCharcoalBg
+import com.audioforge.app.ui.theme.TextPrimaryWhite
+import com.audioforge.app.ui.theme.TextSecondaryMuted
 
-private enum class NavTab(
+private enum class ForgeRoute(
     val route: String,
     val label: String,
     val icon: ImageVector
@@ -45,13 +55,13 @@ fun AudioForgeNavHost(viewModel: MainViewModel = viewModel()) {
                 containerColor = NavyCardSurface,
                 contentColor = TextPrimaryWhite
             ) {
-                NavTab.entries.forEach { tab ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                ForgeRoute.entries.forEach { item ->
+                    val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
-                            if (tab == NavTab.LIBRARY) viewModel.refreshLibrary()
-                            navController.navigate(tab.route) {
+                            if (item == ForgeRoute.LIBRARY) viewModel.refreshLibrary()
+                            navController.navigate(item.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -59,8 +69,8 @@ fun AudioForgeNavHost(viewModel: MainViewModel = viewModel()) {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = EmeraldAccent,
                             selectedTextColor = EmeraldAccent,
@@ -75,12 +85,12 @@ fun AudioForgeNavHost(viewModel: MainViewModel = viewModel()) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = NavTab.EXTRACT.route,
+            startDestination = ForgeRoute.EXTRACT.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(NavTab.EXTRACT.route) { ExtractScreen(viewModel) }
-            composable(NavTab.LIBRARY.route) { LibraryScreen(viewModel) }
-            composable(NavTab.SETTINGS.route) { SettingsScreen(viewModel) }
+            composable(ForgeRoute.EXTRACT.route) { ExtractScreen(viewModel) }
+            composable(ForgeRoute.LIBRARY.route) { LibraryScreen(viewModel) }
+            composable(ForgeRoute.SETTINGS.route) { SettingsScreen(viewModel) }
         }
     }
 }
