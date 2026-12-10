@@ -34,7 +34,7 @@ import java.util.Locale
 @Composable
 fun LibraryScreen(viewModel: MainViewModel) {
     val files by viewModel.libraryFiles.collectAsState()
-    val playingUri by viewModel.playerManager.currentUri.collectAsState()
+    val playingUri by viewModel.playerManager.playingUri.collectAsState()
     val isPlaying by viewModel.playerManager.isPlaying.collectAsState()
 
     Column(
