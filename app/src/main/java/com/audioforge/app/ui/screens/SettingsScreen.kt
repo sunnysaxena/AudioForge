@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,6 +24,8 @@ import com.audioforge.app.ui.theme.*
 fun SettingsScreen(viewModel: MainViewModel) {
     val defaultFormat by viewModel.defaultFormat.collectAsState()
     val defaultQuality by viewModel.defaultQuality.collectAsState()
+    val updateStatus by viewModel.ytDlpUpdateStatus.collectAsState()
+    val isUpdating = updateStatus?.startsWith("Updating") == true
 
     Column(
         modifier = Modifier
@@ -85,6 +89,55 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             )
                         )
                     }
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = NavyCardSurface),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, BorderSubtle)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Extraction Engine (yt-dlp)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimaryWhite
+                )
+                Text(
+                    "Update yt-dlp on device to adapt to source platform changes without rebuilding the APK.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondaryMuted
+                )
+                OutlinedButton(
+                    onClick = { viewModel.updateYtDlpEngine() },
+                    enabled = !isUpdating,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, EmeraldAccent)
+                ) {
+                    Icon(
+                        Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = EmeraldAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isUpdating) "Updating yt-dlp..." else "Update yt-dlp Engine",
+                        color = EmeraldAccent,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                updateStatus?.let { status ->
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (status.startsWith("Update failed")) ErrorRed else EmeraldAccent
+                    )
                 }
             }
         }

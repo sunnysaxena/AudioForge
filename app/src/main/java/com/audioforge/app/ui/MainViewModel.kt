@@ -22,6 +22,8 @@ import com.audioforge.app.data.ExtractionUiState
 import com.audioforge.app.data.SettingsDataStore
 import com.audioforge.app.playback.AudioPlayerManager
 import com.audioforge.app.worker.AudioExtractionWorker
+import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +61,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _libraryFiles = MutableStateFlow<List<AudioFileItem>>(emptyList())
     val libraryFiles: StateFlow<List<AudioFileItem>> = _libraryFiles.asStateFlow()
 
+    private val _ytDlpUpdateStatus = MutableStateFlow<String?>(null)
+    val ytDlpUpdateStatus: StateFlow<String?> = _ytDlpUpdateStatus.asStateFlow()
+
     init {
         viewModelScope.launch {
             _selectedFormat.value = settingsStore.defaultFormat.first()
@@ -66,6 +71,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         refreshLibrary()
         observeWorkProgress()
+    }
+
+    fun updateYtDlpEngine() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _ytDlpUpdateStatus.value = "Updating yt-dlp engine..."
+            try {
+                val result = YoutubeDL.getInstance()
+                    .updateYoutubeDL(getApplication(), YoutubeDL.UpdateChannel.STABLE)
+                _ytDlpUpdateStatus.value = when (result) {
+                    YoutubeDL.UpdateStatus.DONE -> "yt-dlp updated to latest version."
+                    YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp is already up to date."
+                    else -> "yt-dlp update completed."
+                }
+            } catch (e: Exception) {
+                _ytDlpUpdateStatus.value = "Update failed: ${e.message ?: "Unknown error"}"
+            }
+        }
     }
 
     fun updateUrl(newUrl: String) {

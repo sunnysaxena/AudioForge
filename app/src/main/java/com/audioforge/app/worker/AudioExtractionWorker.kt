@@ -39,11 +39,25 @@ class AudioExtractionWorker(
         val processId = id.toString()
 
         try {
+            setForeground(createForegroundInfo("Preparing yt-dlp engine..."))
+            setProgress(workDataOf(KEY_STATUS to "Updating yt-dlp engine...", KEY_PROGRESS to 0.03f))
+
+            // Update yt-dlp at runtime if needed so outdated bundled binaries don't fail
+            runCatching {
+                YoutubeDL.getInstance()
+                    .updateYoutubeDL(applicationContext, YoutubeDL.UpdateChannel.STABLE)
+            }
+
+            if (isStopped) {
+                return Result.failure(workDataOf(KEY_ERROR to "Extraction cancelled."))
+            }
+
             setForeground(createForegroundInfo("Fetching video metadata..."))
-            setProgress(workDataOf(KEY_STATUS to "Fetching video info...", KEY_PROGRESS to 0.05f))
+            setProgress(workDataOf(KEY_STATUS to "Fetching video info...", KEY_PROGRESS to 0.08f))
 
             val infoRequest = YoutubeDLRequest(url).apply {
                 addOption("--no-playlist")
+                addOption("--no-warnings")
             }
             val videoInfo = YoutubeDL.getInstance().getInfo(infoRequest)
             val videoTitle = videoInfo.title ?: "Extracted Audio"
@@ -67,6 +81,7 @@ class AudioExtractionWorker(
             val outputTemplate = File(workDir, "%(title)s.%(ext)s").absolutePath
             val downloadRequest = YoutubeDLRequest(url).apply {
                 addOption("--no-playlist")
+                addOption("--no-warnings")
                 addOption("-x")
                 addOption("--audio-format", format.ext)
                 if (format == AudioFormat.MP3) {
@@ -78,7 +93,7 @@ class AudioExtractionWorker(
             YoutubeDL.getInstance().execute(downloadRequest, processId) { progress, _, line ->
                 if (isStopped) {
                     YoutubeDL.getInstance().destroyProcessById(processId)
-                } else {
+                } else if (!line.contains("WARNING:", ignoreCase = true)) {
                     val normalized = if (progress >= 0f) {
                         (0.15f + (progress / 100f) * 0.75f).coerceIn(0.15f, 0.90f)
                     } else {
@@ -141,6 +156,8 @@ class AudioExtractionWorker(
             "unsupported url" in msg -> "Unsupported video URL."
             "no space" in msg || "enospc" in msg -> "Insufficient storage space on device."
             "ffmpeg" in msg || "postprocessing" in msg -> "Audio conversion failed."
+            "older than 90 days" in msg ->
+                "yt-dlp is outdated and could not complete extraction. Try updating yt-dlp in Settings and retry."
             else -> "Extraction failed: ${e.message ?: "Unknown error"}"
         }
     }
