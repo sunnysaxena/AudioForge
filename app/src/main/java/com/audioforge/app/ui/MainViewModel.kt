@@ -230,4 +230,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playerManager.release()
         super.onCleared()
     }
+    private val _selectedTabIndex = MutableStateFlow(0)
+    val selectedTabIndex: StateFlow<Int> = _selectedTabIndex.asStateFlow()
+
+    fun selectTab(index: Int) {
+        _selectedTabIndex.value = index
+    }
+
+    fun consumeSharedUrl(sharedText: String?) {
+        val extractedUrl = extractUrlFromText(sharedText) ?: return
+        _urlInput.value = extractedUrl
+        _extractionState.value = _extractionState.value.copy(errorMessage = null)
+        _selectedTabIndex.value = 0
+    }
+
+    private fun extractUrlFromText(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val urlRegex = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+        return urlRegex.find(raw)?.value?.trimEnd('.', ',', ';', ')')
+    }
 }
