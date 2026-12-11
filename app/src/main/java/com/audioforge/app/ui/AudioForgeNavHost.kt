@@ -47,6 +47,17 @@ fun AudioForgeNavHost(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val selectedTabIndex by viewModel.selectedTabIndex.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(selectedTabIndex) {
+        val targetRoute = ForgeRoute.entries.getOrNull(selectedTabIndex)?.route ?: return@LaunchedEffect
+        if (currentDestination?.route != targetRoute) {
+            navController.navigate(targetRoute) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         containerColor = NavyCharcoalBg,
@@ -60,6 +71,7 @@ fun AudioForgeNavHost(viewModel: MainViewModel = viewModel()) {
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
+                            viewModel.selectTab(ForgeRoute.entries.indexOf(item))
                             if (item == ForgeRoute.LIBRARY) viewModel.refreshLibrary()
                             navController.navigate(item.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {

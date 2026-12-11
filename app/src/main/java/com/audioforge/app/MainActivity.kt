@@ -1,57 +1,55 @@
 package com.audioforge.app
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.graphics.Color
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import com.audioforge.app.ui.AudioForgeNavHost
+import com.audioforge.app.ui.MainViewModel
 import com.audioforge.app.ui.theme.AudioForgeTheme
+import com.audioforge.app.ui.theme.NavyCharcoalBg
 
 class MainActivity : ComponentActivity() {
 
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
+    private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                scrim = Color.TRANSPARENT,
-                darkScrim = Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                scrim = Color.TRANSPARENT,
-                darkScrim = Color.TRANSPARENT
-            )
-        )
-
-        requestNotificationPermissionIfNeeded()
+        enableEdgeToEdge()
+        handleShareIntent(intent)
 
         setContent {
             AudioForgeTheme {
-                AudioForgeNavHost()
+                LaunchedEffect(Unit) {
+                    handleShareIntent(intent)
+                }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = NavyCharcoalBg
+                ) {
+                    AudioForgeNavHost(viewModel = viewModel)
+                }
             }
         }
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    private fun handleShareIntent(incoming: Intent?) {
+        if (incoming?.action == Intent.ACTION_SEND && incoming.type?.startsWith("text/") == true) {
+            val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT)
+                ?: incoming.getStringExtra(Intent.EXTRA_SUBJECT)
+            viewModel.consumeSharedUrl(sharedText)
         }
     }
 }
