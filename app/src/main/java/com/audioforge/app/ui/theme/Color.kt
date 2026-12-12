@@ -14,7 +14,8 @@ val MutedTextSecondary = Color(0xFF475569)
 val SoftBorderGreen = Color(0xFFBBF7D0)
 val AlertRed = Color(0xFFDC2626)
 
-// Backward-compatible token aliases used across existing screens
+// Backward-compatible aliases so existing screens & navigation compile cleanly
+val NavyCharcoalBg = WhiteBackground
 val NavyBackground = WhiteBackground
 val NavyCardSurface = SoftMintSurface
 val NavyElevatedSurface = MintElevatedSurface
@@ -24,4 +25,3 @@ val TextPrimaryWhite = DarkTextPrimary
 val TextSecondaryMuted = MutedTextSecondary
 val BorderSubtle = SoftBorderGreen
 val ErrorRed = AlertRed
-val NavyCharcoalBg = WhiteBackground
