@@ -5,27 +5,32 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val LightColorScheme = lightColorScheme(
-    primary = EmeraldAccent,
+private val AudioForgeLightColors = lightColorScheme(
+    primary = LightGreenPrimary,
     onPrimary = Color.White,
-    primaryContainer = EmeraldDarkContainer,
-    onPrimaryContainer = TextPrimaryWhite,
-    secondary = EmeraldAccent,
-    background = NavyCharcoalBg,
-    onBackground = TextPrimaryWhite,
-    surface = NavyCardSurface,
-    onSurface = TextPrimaryWhite,
-    surfaceVariant = NavyElevatedSurface,
-    onSurfaceVariant = TextSecondaryMuted,
-    outline = BorderSubtle,
-    error = ErrorRed
+    primaryContainer = LightGreenContainer,
+    onPrimaryContainer = Color(0xFF052E16),
+    secondary = LightGreenAccent,
+    onSecondary = Color.White,
+    secondaryContainer = LightGreenSoftTint,
+    onSecondaryContainer = Color(0xFF052E16),
+    background = WhiteBackground,
+    onBackground = DarkTextPrimary,
+    surface = WhiteBackground,
+    onSurface = DarkTextPrimary,
+    surfaceVariant = SoftMintSurface,
+    onSurfaceVariant = MutedTextSecondary,
+    outline = SoftBorderGreen,
+    error = AlertRed,
+    onError = Color.White
 )
 
 @Composable
-fun AudioForgeTheme(content: @Composable () -> Unit) {
+fun AudioForgeTheme(
+    content: @Composable () -> Unit
+) {
     MaterialTheme(
-        colorScheme = LightColorScheme,
-        typography = AppTypography,
+        colorScheme = AudioForgeLightColors,
         content = content
     )
 }
