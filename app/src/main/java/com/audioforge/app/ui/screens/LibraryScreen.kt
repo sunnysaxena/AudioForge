@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.audioforge.app.data.AudioFileItem
 import com.audioforge.app.ui.MainViewModel
-import com.audioforge.app.ui.components.UiErrorCard
+
 import com.audioforge.app.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,13 +38,7 @@ private val FormatFilters = listOf("ALL", "MP3", "M4A", "WAV")
 @Composable
 fun LibraryScreen(viewModel: MainViewModel) {
     val files by viewModel.libraryFiles.collectAsState()
-    val playingUri by viewModel.playerManager.playingUri.collectAsState()
-    val isPlaying by viewModel.playerManager.isPlaying.collectAsState()
-    val positionMs by viewModel.playerManager.positionMs.collectAsState()
-    val durationMs by viewModel.playerManager.durationMs.collectAsState()
-    val libraryError by viewModel.libraryError.collectAsState()
-    val playbackError by viewModel.playerManager.playbackError.collectAsState()
-    val activeError = playbackError ?: libraryError
+
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("ALL") }
@@ -162,14 +156,6 @@ fun LibraryScreen(viewModel: MainViewModel) {
             }
         }
 
-        activeError?.let { err ->
-            UiErrorCard(
-                title = "Library / Playback Error",
-                message = err,
-                onDismiss = { viewModel.clearLibraryError() }
-            )
-        }
-
         if (filteredFiles.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -212,16 +198,8 @@ fun LibraryScreen(viewModel: MainViewModel) {
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(filteredFiles, key = { it.uri.toString() }) { item ->
-                    val isSelectedTrack = playingUri == item.uri
-                    val isTrackPlaying = isSelectedTrack && isPlaying
                     AudioTrackCard(
                         item = item,
-                        isSelected = isSelectedTrack,
-                        isPlaying = isTrackPlaying,
-                        positionMs = if (isSelectedTrack) positionMs else 0L,
-                        durationMs = if (isSelectedTrack) durationMs else 0L,
-                        onPlayPause = { viewModel.playerManager.togglePlayPause(item.uri) },
-                        onSeek = { targetMs -> viewModel.playerManager.seekTo(targetMs) },
                         onShare = { viewModel.shareAudioFile(item) },
                         onDelete = { viewModel.deleteAudioFile(item) }
                     )
@@ -234,143 +212,91 @@ fun LibraryScreen(viewModel: MainViewModel) {
 @Composable
 private fun AudioTrackCard(
     item: AudioFileItem,
-    isSelected: Boolean,
-    isPlaying: Boolean,
-    positionMs: Long,
-    durationMs: Long,
-    onPlayPause: () -> Unit,
-    onSeek: (Long) -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = NavyCardSurface),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isSelected) EmeraldAccent else BorderSubtle
-        )
+        border = BorderStroke(1.dp, BorderSubtle)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            FilledIconButton(
+                onClick = onShare,
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = EmeraldDarkContainer,
+                    contentColor = EmeraldAccent
+                )
             ) {
-                FilledIconButton(
-                    onClick = onPlayPause,
-                    modifier = Modifier.size(44.dp),
-                    shape = CircleShape,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (isPlaying) EmeraldAccent else EmeraldDarkContainer,
-                        contentColor = if (isPlaying) Color.White else EmeraldAccent
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play"
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "Play / Open"
+                )
+            }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimaryWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimaryWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = NavyElevatedSurface,
+                        shape = RoundedCornerShape(6.dp)
                     ) {
-                        Surface(
-                            color = NavyElevatedSurface,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = item.format.uppercase(),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = EmeraldAccent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
                         Text(
-                            text = formatFileSize(item.sizeBytes),
+                            text = item.format.uppercase(),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondaryMuted
-                        )
-                        Text(
-                            text = formatDate(item.dateAddedSec),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondaryMuted
+                            color = EmeraldAccent,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
-
-                IconButton(onClick = onShare) {
-                    Icon(
-                        Icons.Rounded.Share,
-                        contentDescription = "Share",
-                        tint = TextSecondaryMuted
+                    Text(
+                        text = formatFileSize(item.sizeBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondaryMuted
                     )
-                }
-
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete",
-                        tint = ErrorRed
+                    Text(
+                        text = formatDate(item.dateAddedSec),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondaryMuted
                     )
                 }
             }
 
-            if (isSelected) {
-                val safeDuration = durationMs.coerceAtLeast(1L)
-                val fraction = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
-                Slider(
-                    value = fraction,
-                    onValueChange = { newFraction ->
-                        onSeek((newFraction * safeDuration).toLong())
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = EmeraldAccent,
-                        activeTrackColor = EmeraldAccent,
-                        inactiveTrackColor = NavyElevatedSurface
-                    )
+            IconButton(onClick = onShare) {
+                Icon(
+                    Icons.Rounded.Share,
+                    contentDescription = "Share",
+                    tint = TextSecondaryMuted
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = formatDuration(positionMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondaryMuted
-                    )
-                    Text(
-                        text = if (durationMs > 0L) formatDuration(durationMs) else "--:--",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondaryMuted
-                    )
-                }
+            }
+
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete",
+                    tint = ErrorRed
+                )
             }
         }
     }
-}
-
-private fun formatDuration(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val mins = totalSec / 60L
-    val secs = totalSec % 60L
-    return String.format(Locale.US, "%d:%02d", mins, secs)
 }
 
 private fun formatFileSize(bytes: Long): String {
