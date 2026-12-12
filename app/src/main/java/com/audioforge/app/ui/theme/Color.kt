@@ -24,3 +24,4 @@ val TextPrimaryWhite = DarkTextPrimary
 val TextSecondaryMuted = MutedTextSecondary
 val BorderSubtle = SoftBorderGreen
 val ErrorRed = AlertRed
+val NavyCharcoalBg = WhiteBackground
